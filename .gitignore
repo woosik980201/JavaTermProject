@@ -1,0 +1,21 @@
+### 접속 정보 (비밀번호 포함) ###
+db.properties
+
+### JDBC 드라이버 jar (README의 설치 방법 참고) ###
+lib/*.jar
+
+### IntelliJ IDEA ###
+out/
+.idea/
+*.iws
+
+### Eclipse / VS Code ###
+bin/
+.classpath
+.project
+.settings
+.vscode/
+
+### OS ###
+.DS_Store
+Thumbs.db
