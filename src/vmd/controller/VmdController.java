@@ -91,10 +91,7 @@ public class VmdController extends JFrame {
                 showMessage("이미 있는 상품ID입니다: " + product.getProductId());
                 return;
             }
-            if (productRepository.existsDuplicate(product)) {
-                showMessage("상품코드가 같거나, 스타일·색상·사이즈가 모두 같은 상품이 이미 있습니다.");
-                return;
-            }
+            if (isDuplicate(product)) return;
 
             productRepository.insert(product);
             refreshProducts();
@@ -115,10 +112,7 @@ public class VmdController extends JFrame {
         if (!isFilled(product)) return;
 
         try {
-            if (productRepository.existsDuplicate(product)) {
-                showMessage("상품코드가 같거나, 스타일·색상·사이즈가 모두 같은 상품이 이미 있습니다.");
-                return;
-            }
+            if (isDuplicate(product)) return;
 
             int updated = productRepository.update(product);
             if (updated > 0) {
@@ -166,6 +160,25 @@ public class VmdController extends JFrame {
         } catch (RuntimeException ex) {
             showError(ex);
         }
+    }
+
+    // 상품코드 중복과 스타일·색상·사이즈 조합 중복을 따로 확인하고, 걸린 조건과 겹치는 상품을 알려 준다.
+    private boolean isDuplicate(Product product) {
+        String sameCode = productRepository.findSameCode(product);
+        if (sameCode != null) {
+            showMessage("상품코드 '" + product.getProductCode() + "'는 " + sameCode
+                    + " 상품이 이미 쓰고 있습니다.\n상품코드를 다른 값으로 바꾸세요.");
+            return true;
+        }
+
+        String sameSku = productRepository.findSameSku(product);
+        if (sameSku != null) {
+            showMessage("스타일·색상·사이즈 조합(" + product.getStyleCode() + " / " + product.getColor()
+                    + " / " + product.getProductSize() + ")이 " + sameSku + " 상품과 같습니다.\n"
+                    + "같은 SKU는 한 번만 등록할 수 있습니다.");
+            return true;
+        }
+        return false;
     }
 
     // 필수 입력값 확인

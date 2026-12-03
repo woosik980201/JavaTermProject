@@ -116,28 +116,42 @@ public class ProductRepository {
         return count(sql, productId) > 0;
     }
 
-    // 다른 상품과 상품코드가 같거나, 스타일·색상·사이즈 조합이 같은지 확인
-    // (uq_product_code, uq_product_sku 제약조건을 화면에서 먼저 안내하기 위해)
-    public boolean existsDuplicate(Product product) {
-        String sql =
-                "SELECT COUNT(*) FROM product " +
-                        "WHERE product_id <> ? " +
-                        "AND (product_code = ? " +
-                        "OR (style_code = ? AND color = ? AND product_size = ?))";
+    // 중복 검사는 두 제약조건에 맞춰 따로 한다. 어느 조건에 걸렸는지 화면에서 구분해 안내하기 위해서다.
+    // 수정할 때는 자기 자신(product_id <> ?)을 비교 대상에서 뺀다.
+    // 반환값: 겹치는 다른 상품의 ID, 없으면 null
 
+    // uq_product_code: 다른 상품과 상품코드가 같은지
+    public String findSameCode(Product product) {
+        String sql =
+                "SELECT product_id FROM product " +
+                        "WHERE product_id <> ? AND product_code = ?";
+        return findOtherId(sql, new String[]{product.getProductId(), product.getProductCode()});
+    }
+
+    // uq_product_sku: 다른 상품과 스타일·색상·사이즈 조합이 같은지
+    public String findSameSku(Product product) {
+        String sql =
+                "SELECT product_id FROM product " +
+                        "WHERE product_id <> ? AND style_code = ? AND color = ? AND product_size = ?";
+        return findOtherId(sql, new String[]{product.getProductId(), product.getStyleCode(),
+                product.getColor(), product.getProductSize()});
+    }
+
+    // ? 자리에 values를 순서대로 넣고, 찾은 첫 상품ID를 돌려준다.
+    private String findOtherId(String sql, String[] values) {
         try (
                 Connection con = JDBCConnector.getConnection();
                 PreparedStatement pstmt = con.prepareStatement(sql)
         ) {
-            pstmt.setString(1, product.getProductId());
-            pstmt.setString(2, product.getProductCode());
-            pstmt.setString(3, product.getStyleCode());
-            pstmt.setString(4, product.getColor());
-            pstmt.setString(5, product.getProductSize());
+            for (int i = 0; i < values.length; i++) {
+                pstmt.setString(i + 1, values[i]);
+            }
 
             try (ResultSet rs = pstmt.executeQuery()) {
-                rs.next();
-                return rs.getInt(1) > 0;
+                if (rs.next()) {
+                    return rs.getString(1);
+                }
+                return null;
             }
         } catch (SQLException e) {
             throw new RuntimeException("상품 중복 확인 실패", e);
